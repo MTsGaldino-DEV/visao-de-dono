@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase, fetchAll } from '../lib/supabase';
 import { validarCoordenada, formatarCoordenada, MENSAGEM_COORDENADA } from '../lib/coordenadas';
+import { localConhecidaDoTrafo } from '../lib/espacadores';
 
 // ── Localidades por posto ────────────────────────────────────────────────────
 const POSTOS = {
@@ -352,6 +353,7 @@ const CadastroForm = () => {
   // ── Anti-duplicidade ──────────────────────────────────────────────────────
   const [equipServicos, setEquipServicos] = useState([]);
   const [loadingEquip, setLoadingEquip] = useState(false);
+  const [localAuto, setLocalAuto] = useState(false); // true = localidade repetida de outro serviço do trafo
 
   const buscarPorEquip = async (placa) => {
     if (!placa?.trim()) { setEquipServicos([]); return; }
@@ -364,6 +366,15 @@ const CadastroForm = () => {
           s.status !== 'cancelado'
         );
       setEquipServicos(encontrados);
+      // O trafo não muda de lugar: repete a localidade do serviço mais recente dele (qualquer status), se for uma da lista
+      const conhecida = localConhecidaDoTrafo(placa, data);
+      const daLista = conhecida && TODAS_LOCALIDADES.find(l => norm(l.loc) === norm(conhecida))?.loc;
+      // Não passa por cima de uma localidade escolhida à mão
+      if (daLista && (!formData.local || localAuto)) {
+        setFormData(prev => ({ ...prev, local: daLista }));
+        setLocalAuto(true);
+        setErrors(prev => ({ ...prev, local: undefined }));
+      }
     } catch { /* silencioso */ }
     finally { setLoadingEquip(false); }
   };
@@ -376,7 +387,8 @@ const CadastroForm = () => {
   const handleChange = (e) => {
     const { id, value } = e.target;
     const field = id.replace('f-', '');
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData(prev => ({ ...prev, [field]: value, ...(field === 'equip' && localAuto ? { local: '' } : {}) }));
+    if (field === 'equip' && localAuto) setLocalAuto(false);
     if (errors[field]) setErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
@@ -432,6 +444,7 @@ const CadastroForm = () => {
       });
       setFormData({ data: '', local: '', desc: '', tipo: '', equip: '', coord: '', foto: '', orig: '', obs: '' });
       setEquipServicos([]);
+      setLocalAuto(false);
       setShowSuccess(true);
     } catch { alert('Erro ao cadastrar o serviço.'); }
     finally { setLoading(false); }
@@ -489,12 +502,13 @@ const CadastroForm = () => {
               </label>
               <LocalidadeSelect
                 value={formData.local}
-                onChange={val => { setFormData(prev => ({ ...prev, local: val })); setErrors(prev => ({ ...prev, local: undefined })); }}
+                onChange={val => { setFormData(prev => ({ ...prev, local: val })); setLocalAuto(false); setErrors(prev => ({ ...prev, local: undefined })); }}
                 focused={focused === 'local'}
                 hasError={!!errors.local}
                 onFocus={() => setFocused('local')}
                 onBlur={() => setFocused('')}
               />
+              {localAuto && <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>Mesma localidade de outro serviço deste trafo.</span>}
             </div>
 
             <div style={{ ...fieldStyle, gridColumn: '1 / -1' }}>

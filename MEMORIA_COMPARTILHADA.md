@@ -481,3 +481,15 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   número do trafo limpa a área que foi marcada automaticamente. Falha na consulta da área não bloqueia a busca.
 - Verificação (26/11): 246 testes, ESLint dos 3 arquivos e `npm run build` passaram. Tela não conferida no navegador. Commit `18150b6` enviado; `npm run deploy` (predeploy = `npm run build`)
   publicou em 26/11 e o bundle servido `index-BgT2JmJf.js` contém "Conforme lançamento anterior". Sem teste com login real.
+- **Revisão no mesmo dia (Matheus):** o trafo 161351-1-15 (aguardando NSPR) não era reconhecido, porque o vão era anterior ao
+  corte de 18/11. Regra de Matheus: "o número do trafo não muda; as informações devem se repetir em qualquer lugar do sistema".
+  Agora **todos os vãos do trafo contam, em qualquer etapa/status**. Prioridade: área escolhida na tela (desde 18/11) e, sem
+  nenhuma, o vão antigo; em cada grupo, o mais recente. `buscarDadosDoTrafo` (substituiu `buscarAreaDoTrafo`) também devolve a
+  **localidade** do serviço mais recente do trafo (`localConhecidaDoTrafo`), que preenche "Criar serviço novo" se estiver na lista
+  `TODAS_LOCALIDADES`. Busca de serviços passou a `ilike '%base%'` + filtro exato por `trafoBase`.
+- **Cadastro de serviços (`CadastroForm`)**: Matheus: rural/urbano só existe nas Instalações; o cadastro informa localidade e
+  outros dados. Do cadastro, só a **localidade** é do trafo (coordenada é do ponto do serviço; descrição, tipo, técnico, foto e obs
+  mudam por serviço). Ao sair do campo do trafo, a localidade do serviço mais recente do mesmo trafo (qualquer status) é repetida,
+  sem passar por cima de escolha manual; trocar o trafo limpa a localidade automática. Aviso "Mesma localidade de outro serviço deste trafo".
+- Diagnóstico direto no banco foi negado pela permissão (chave de servidor); causa do 161351 deduzida pelo código.
+- Verificação (26/11): 248 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador.

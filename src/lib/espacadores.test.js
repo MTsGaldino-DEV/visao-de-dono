@@ -7,7 +7,7 @@ import {
   resumoEspacadoresPorGrupo, descreverAlteracoesVao, alteracoesServico, camposCorrigiveis, montarPayloadCorrecao,
   linhasPlanilhaInstalacoes, lerValorNota, formatarUS, valorNotaParaDigitar, formatarDataDia, isPoda, tipoServicoDe, TIPOS_SERVICO,
   TIPOS_EQUIPE, tipoEquipeValido, rotuloTipoEquipe, areaValida, areaDoVao, rotuloArea, areaPadrao,
-  trafoBase, areaConhecidaDoTrafo,
+  trafoBase, areaConhecidaDoTrafo, localConhecidaDoTrafo,
 } from './espacadores';
 import { usParaReais } from './valorUS';
 
@@ -720,12 +720,31 @@ describe('área já informada para o trafo', () => {
     expect(areaConhecidaDoTrafo('327250', vaos, servicos)).toBeNull();
   });
 
-  it('ignora vãos de antes da escolha na tela e áreas inválidas', () => {
+  it('usa vão antigo (qualquer etapa) quando não há área escolhida na tela', () => {
     const vaos = [
-      { servico_id: 'VD-1', area: 'rural', criado_em: '2026-11-18T13:15:00-03:00' },
+      { servico_id: 'VD-1', area: 'rural', criado_em: '2026-10-01T10:00:00-03:00' },
       { servico_id: 'VD-2', area: '', criado_em: '2026-11-20T10:00:00-03:00' },
     ];
-    expect(areaConhecidaDoTrafo('327250', vaos, servicos)).toBeNull();
+    expect(areaConhecidaDoTrafo('327250-1-5', vaos, servicos)?.area).toBe('rural');
     expect(areaConhecidaDoTrafo('', vaos, servicos)).toBeNull();
+  });
+
+  it('área escolhida na tela vence a antiga, mesmo que a antiga seja de outro serviço', () => {
+    const vaos = [
+      { servico_id: 'VD-1', area: 'urbano', criado_em: '2026-11-19T10:00:00-03:00' },
+      { servico_id: 'VD-2', area: 'rural', criado_em: '2026-11-18T13:15:00-03:00' },
+    ];
+    expect(areaConhecidaDoTrafo('327250', vaos, servicos)?.area).toBe('urbano');
+  });
+
+  it('localidade vem do serviço mais recente do trafo que tenha localidade', () => {
+    const lista = [
+      { id: 'VD-1', equip: '327250-1-5', local: 'Mantena', dtCadastro: '2026-10-01T10:00:00Z' },
+      { id: 'VD-2', equip: '327250', local: 'Gov. Valadares', dtCadastro: '2026-11-01T10:00:00Z' },
+      { id: 'VD-4', equip: '327250', local: '', dtCadastro: '2026-11-20T10:00:00Z' },
+      { id: 'VD-3', equip: '3272501', local: 'Outra', dtCadastro: '2026-11-25T10:00:00Z' },
+    ];
+    expect(localConhecidaDoTrafo('327250-1-5', lista)).toBe('Gov. Valadares');
+    expect(localConhecidaDoTrafo('999', lista)).toBeNull();
   });
 });

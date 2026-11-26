@@ -114,7 +114,8 @@ export const trafoBase = (texto) => normalizarTrafo(texto).split('-')[0].trim();
 // A partir daqui a área foi escolhida na tela; antes disso veio da regra poda = rural, espaçador = urbano
 export const AREA_ESCOLHIDA_DESDE = '2026-11-18T13:16:00-03:00';
 
-// Área já informada para o trafo em outra instalação: a do vão mais recente com área escolhida na tela.
+// O trafo não muda: a área informada em qualquer instalação dele (em qualquer etapa) vale para as próximas.
+// Prioridade: vão com área escolhida na tela (desde AREA_ESCOLHIDA_DESDE); sem nenhum, o vão antigo. Em cada grupo, o mais recente.
 // vaos: [{ area, criado_em, servico_id }]; servicos: [{ id, equip }]. Devolve { area, servicoId, criadoEm } ou null.
 export const areaConhecidaDoTrafo = (texto, vaos, servicos) => {
   const alvo = trafoBase(texto);
@@ -124,11 +125,24 @@ export const areaConhecidaDoTrafo = (texto, vaos, servicos) => {
   let melhor = null;
   for (const v of vaos || []) {
     const area = areaValida(v.area);
-    const quando = new Date(v.criado_em).getTime();
-    if (!area || !doTrafo.has(v.servico_id) || !(quando >= desde)) continue;
-    if (!melhor || quando > melhor.t) melhor = { t: quando, area, servicoId: v.servico_id, criadoEm: v.criado_em };
+    if (!area || !doTrafo.has(v.servico_id)) continue;
+    const t = new Date(v.criado_em).getTime() || 0;
+    const escolhida = t >= desde;
+    if (!melhor || escolhida > melhor.escolhida || (escolhida === melhor.escolhida && t > melhor.t)) {
+      melhor = { t, escolhida, area, servicoId: v.servico_id, criadoEm: v.criado_em };
+    }
   }
   return melhor && { area: melhor.area, servicoId: melhor.servicoId, criadoEm: melhor.criadoEm };
+};
+
+// Localidade do trafo: a do serviço mais recente dele que tenha localidade. servicos: [{ id, equip, local, dtCadastro }]
+export const localConhecidaDoTrafo = (texto, servicos) => {
+  const alvo = trafoBase(texto);
+  if (!alvo) return null;
+  const doTrafo = (servicos || [])
+    .filter(s => trafoBase(s.equip) === alvo && String(s.local || '').trim())
+    .sort((a, b) => String(b.dtCadastro || '').localeCompare(String(a.dtCadastro || '')));
+  return doTrafo.length ? String(doTrafo[0].local).trim() : null;
 };
 
 // Exato primeiro, depois "763-…", depois "763…", depois o resto

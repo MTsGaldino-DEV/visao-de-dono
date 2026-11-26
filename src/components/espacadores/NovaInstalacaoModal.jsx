@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { buscarServicosPorTrafo, buscarAreaDoTrafo, registrarInstalacao } from '../../lib/espacadoresApi';
+import { buscarServicosPorTrafo, buscarDadosDoTrafo, registrarInstalacao } from '../../lib/espacadoresApi';
 import { bloqueioNovaInstalacao, sugerirVinculo, validarCoordenadaVao, qtdValida, TIPOS_SERVICO, TIPOS_EQUIPE, AREAS } from '../../lib/espacadores';
 import { TODAS_LOCALIDADES } from '../ServicosTable';
 import CampoFoto from './CampoFoto';
@@ -67,6 +67,7 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
   const [escolhaManual, setEscolhaManual] = useState(null); // { tipo: 'servico', servico } | { tipo: 'novo' }
   const [mostrarLista, setMostrarLista] = useState(false);
   const [local, setLocal] = useState('');
+  const [localAuto, setLocalAuto] = useState(false); // true = localidade repetida de outro serviço do trafo
   const [enviando, setEnviando] = useState(false);
   const [mostrarErros, setMostrarErros] = useState(false); // true depois da 1ª tentativa de enviar; acende os campos que faltam
   const travaEnvio = useRef(false); // o estado só muda no próximo render; a trava barra o duplo clique
@@ -98,15 +99,19 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
     setBuscando(true);
     try {
       // A área do histórico é ajuda: se a consulta falhar, a pessoa escolhe na mão
-      const [achados, conhecida] = await Promise.all([
+      const [achados, dados] = await Promise.all([
         buscarServicosPorTrafo(texto, tipoServico),
-        buscarAreaDoTrafo(texto).catch(() => null),
+        buscarDadosDoTrafo(texto).catch(() => ({ area: null, local: null })),
       ]);
+      const conhecida = dados.area;
       setResultados(achados);
       setEscolhaManual(null);
       setMostrarLista(false);
       setAreaDoHistorico(conhecida);
       if (conhecida && (!area || areaAuto)) { setArea(conhecida.area); setAreaAuto(true); }
+      // Localidade só entra se for uma das opções da lista (é o que o serviço novo grava)
+      const localDaLista = dados.local && TODAS_LOCALIDADES.find(l => l.loc.toLowerCase() === dados.local.toLowerCase())?.loc;
+      if (localDaLista && (!local || localAuto)) { setLocal(localDaLista); setLocalAuto(true); }
     } catch (e) {
       alert('Erro na busca: ' + e.message);
     } finally {
@@ -213,6 +218,7 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
                 onChange={e => {
                   setTexto(e.target.value); setResultados(null); setEscolhaManual(null); setAreaDoHistorico(null);
                   if (areaAuto) { setArea(''); setAreaAuto(false); }
+                  if (localAuto) { setLocal(''); setLocalAuto(false); }
                 }}
                 onKeyDown={e => { if (e.key === 'Enter') buscar(); }}
                 style={{ ...input, borderColor: mostrarErros && !resultados ? '#dc2626' : '#cbd5e1' }} />
@@ -299,11 +305,12 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
                   </div>
                   <div>
                     <label style={rotulo}>Localidade</label>
-                    <select value={local} onChange={e => setLocal(e.target.value)} disabled={enviando}
+                    <select value={local} onChange={e => { setLocal(e.target.value); setLocalAuto(false); }} disabled={enviando}
                       style={{ ...input, borderColor: mostrarErros && !local ? '#dc2626' : '#cbd5e1' }}>
                       <option value="">Selecione…</option>
                       {TODAS_LOCALIDADES.map(l => <option key={l.loc} value={l.loc}>{l.loc}</option>)}
                     </select>
+                    {localAuto && <div style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>Mesma localidade de outro serviço deste trafo.</div>}
                   </div>
                 </div>
               )}
