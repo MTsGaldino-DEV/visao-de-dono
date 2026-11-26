@@ -3,6 +3,7 @@
 // Os pontos são objetos com { lat, lng } (o resto dos campos é preservado).
 
 import { distanciaMetros } from './coordenadas';
+import { isEspacador, isPoda } from './espacadores';
 
 export const DISTANCIA_NOVA_AREA_M = 1000;
 
@@ -61,3 +62,12 @@ export const calcularAreas = (pontos, distanciaM = DISTANCIA_NOVA_AREA_M) =>
     const contorno = contornoConvexo(servicos);
     return { servicos, contorno, km2: areaKm2(contorno) };
   });
+
+// Tipo do serviço no mapa, pela descrição: espaçador, poda ou outros (cada um com um formato de marcador)
+export const TIPOS_MAPA = {
+  espacador: { label: 'Espaçador', forma: 'losango' },
+  poda: { label: 'Poda', forma: 'quadrado' },
+  outros: { label: 'Outros', forma: 'circulo' },
+};
+
+export const tipoNoMapa = (servico) => (isEspacador(servico) ? 'espacador' : isPoda(servico) ? 'poda' : 'outros');

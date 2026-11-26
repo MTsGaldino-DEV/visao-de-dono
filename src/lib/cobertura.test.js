@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agruparPorDistancia, contornoConvexo, areaKm2, calcularAreas } from './cobertura';
+import { agruparPorDistancia, contornoConvexo, areaKm2, calcularAreas, tipoNoMapa } from './cobertura';
 
 // 0.001° de latitude ≈ 111 m
 const p = (id, dLat, dLng) => ({ id, lat: -18.85 + dLat * 0.001, lng: -41.95 + dLng * 0.001 });
@@ -54,5 +54,15 @@ describe('calcularAreas', () => {
     expect(areas[0].contorno).toHaveLength(4);
     expect(areas[0].km2).toBeGreaterThan(0);
     expect(areas[1].km2).toBe(0);
+  });
+});
+
+describe('tipoNoMapa', () => {
+  it('separa espaçador, poda e outros pela descrição', () => {
+    expect(tipoNoMapa({ desc: 'Instalação de espaçador no vão' })).toBe('espacador');
+    expect(tipoNoMapa({ desc: 'ESPACADORES' })).toBe('espacador');
+    expect(tipoNoMapa({ desc: 'Poda de árvore' })).toBe('poda');
+    expect(tipoNoMapa({ desc: 'Troca de placa' })).toBe('outros');
+    expect(tipoNoMapa({})).toBe('outros');
   });
 });

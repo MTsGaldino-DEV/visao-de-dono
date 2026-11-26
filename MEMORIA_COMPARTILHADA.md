@@ -494,3 +494,13 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
 - Diagnóstico direto no banco foi negado pela permissão (chave de servidor); causa do 161351 deduzida pelo código.
 - Verificação (26/11): 248 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador. Commit `c92747f`
   enviado; `npm run deploy` publicou e o bundle servido `index-DS8WoqKw.js` contém "Mesma localidade de outro serviço".
+
+## Mapa: identificar e filtrar espaçadores (26/11/2026, Claude)
+
+- Pedido de Matheus: identificar serviços de espaçador no mapa (MapaTab, "Cobertura de Levantamento") e filtrá-los.
+- Tipo pela descrição (`tipoNoMapa`/`TIPOS_MAPA` em `cobertura.js`, usa `isEspacador`/`isPoda`): **espaçador = losango**,
+  **poda = quadrado**, **outros = círculo**; a cor continua a do status. Espaçador/poda usam `Marker` + `L.divIcon` (cache por
+  forma/cor/ponta); outros seguem `CircleMarker`. Tooltip e popup mostram o tipo.
+- Linha "Tipo" (Espaçador/Poda/Outros, multi-seleção, com contagem) acima da legenda de status. O tipo filtra primeiro: legenda
+  de status, áreas e resumo passam a contar só os tipos escolhidos. "Limpar filtros" limpa tipo e status.
+- Verificação (26/11): 249 testes, ESLint e `npm run build` passaram. Tela não conferida no navegador; sem commit/publicação.

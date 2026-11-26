@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Circle, Polygon, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Marker, Circle, Polygon, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { supabase, fetchAll } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { validarCoordenada } from '../lib/coordenadas';
-import { calcularAreas, DISTANCIA_NOVA_AREA_M } from '../lib/cobertura';
+import { calcularAreas, DISTANCIA_NOVA_AREA_M, TIPOS_MAPA, tipoNoMapa } from '../lib/cobertura';
 import DetalheModal from './DetalheModal';
 
 // ── Cores por status (mesma paleta dos badges) ──────────────────────────────
@@ -38,6 +38,35 @@ const CORES_AREA = ['#3b82f6', '#60a5fa', '#38bdf8', '#818cf8', '#93c5fd', '#2dd
 
 const formatarDistancia = (m) => (m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km` : `${m} m`);
 const formatarKm2 = (km2) => `${km2.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²`;
+
+// ── Formato do marcador por tipo: espaçador = losango, poda = quadrado, outros = círculo ──
+// Desenho do formato (legenda e marcador), em px; o losango é um quadrado girado
+const desenhoForma = (forma, cor, lado, borda, corBorda) => {
+  const raio = forma === 'circulo' ? '50%' : '2px';
+  const giro = forma === 'losango' ? 'transform:rotate(45deg);' : '';
+  return `<span style="display:block;box-sizing:border-box;width:${lado}px;height:${lado}px;background:${cor};border:${borda}px solid ${corBorda};border-radius:${raio};${giro}box-shadow:0 1px 3px rgba(0,0,0,.5)"></span>`;
+};
+
+const cacheIcones = new Map();
+const iconeDoTipo = (forma, cor, ponta) => {
+  const chave = `${forma}|${cor}|${ponta}`;
+  if (!cacheIcones.has(chave)) {
+    const lado = forma === 'losango' ? (ponta ? 14 : 10) : (ponta ? 15 : 11);
+    const caixa = Math.ceil(lado * 1.5);
+    cacheIcones.set(chave, L.divIcon({
+      className: '',
+      html: `<span style="display:flex;align-items:center;justify-content:center;width:${caixa}px;height:${caixa}px">${desenhoForma(forma, cor, lado, ponta ? 2.5 : 1.5, ponta ? '#fff' : 'rgba(255,255,255,0.7)')}</span>`,
+      iconSize: [caixa, caixa],
+      iconAnchor: [caixa / 2, caixa / 2],
+    }));
+  }
+  return cacheIcones.get(chave);
+};
+
+const FormaLegenda = ({ forma, cor }) => (
+  <span aria-hidden="true" style={{ display: 'inline-flex', width: '12px', height: '12px', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+    dangerouslySetInnerHTML={{ __html: desenhoForma(forma, cor, forma === 'losango' ? 8 : 10, 0, 'transparent') }} />
+);
 
 // ── Enquadra os serviços válidos no carregamento e quando a quantidade muda ──
 const FitBounds = ({ pontos, onMapa }) => {
@@ -82,6 +111,7 @@ const MapaTab = () => {
   const [selectedService, setSelectedService] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState([]);
+  const [tipoFilter, setTipoFilter] = useState([]); // 'espacador' | 'poda' | 'outros'; vazio = todos
   const [distancia, setDistancia] = useState(DISTANCIA_NOVA_AREA_M);
   const [verServicos, setVerServicos] = useState(true);
   const [soPonta, setSoPonta] = useState(false);
@@ -117,16 +147,22 @@ const MapaTab = () => {
     let semCoord = 0;
     servicos.forEach(s => {
       const v = validarCoordenada(s.coord);
-      if (v.ok) validos.push({ ...s, lat: v.lat, lng: v.lng });
+      if (v.ok) validos.push({ ...s, lat: v.lat, lng: v.lng, _tipo: tipoNoMapa(s) });
       else if (v.motivo === 'vazia') semCoord++;
       else incorretos.push({ ...s, _motivo: v.motivo });
     });
     return { validos, semCoord, incorretos };
   }, [servicos]);
 
+  // Tipo filtra primeiro: a legenda de status conta só os serviços dos tipos escolhidos
+  const validosDoTipo = useMemo(
+    () => (tipoFilter.length > 0 ? validos.filter(s => tipoFilter.includes(s._tipo)) : validos),
+    [validos, tipoFilter],
+  );
+
   const servicosNoMapa = useMemo(
-    () => (statusFilter.length > 0 ? validos.filter(s => statusFilter.includes(s.status)) : validos),
-    [validos, statusFilter],
+    () => (statusFilter.length > 0 ? validosDoTipo.filter(s => statusFilter.includes(s.status)) : validosDoTipo),
+    [validosDoTipo, statusFilter],
   );
 
   const areas = useMemo(() => calcularAreas(servicosNoMapa, distanciaAdiada), [servicosNoMapa, distanciaAdiada]);
@@ -135,9 +171,19 @@ const MapaTab = () => {
   // ── Contagem por status para legenda ──────────────────────────────────────
   const statusCounts = useMemo(() => {
     const counts = {};
-    validos.forEach(s => { counts[s.status] = (counts[s.status] || 0) + 1; });
+    validosDoTipo.forEach(s => { counts[s.status] = (counts[s.status] || 0) + 1; });
+    return counts;
+  }, [validosDoTipo]);
+
+  const tipoCounts = useMemo(() => {
+    const counts = {};
+    validos.forEach(s => { counts[s._tipo] = (counts[s._tipo] || 0) + 1; });
     return counts;
   }, [validos]);
+
+  const toggleTipoFilter = (tipo) => {
+    setTipoFilter(prev => (prev.includes(tipo) ? prev.filter(t => t !== tipo) : [...prev, tipo]));
+  };
 
   const toggleStatusFilter = (status) => {
     setStatusFilter(prev => {
@@ -225,9 +271,9 @@ const MapaTab = () => {
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', opacity: verServicos ? 1 : 0.5 }}>
             <input type="checkbox" checked={soPonta} disabled={!verServicos} onChange={e => setSoPonta(e.target.checked)} /> Só os de ponta
           </label>
-          {statusFilter.length > 0 && (
+          {(statusFilter.length > 0 || tipoFilter.length > 0) && (
             <button
-              onClick={() => setStatusFilter([])}
+              onClick={() => { setStatusFilter([]); setTipoFilter([]); }}
               style={{
                 padding: '5px 12px', fontSize: '11px', fontWeight: '600',
                 background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: '6px',
@@ -238,6 +284,43 @@ const MapaTab = () => {
             </button>
           )}
         </div>
+      </div>
+
+      {/* ── Filtro por tipo (o formato é o do marcador no mapa) ─────────────── */}
+      <div role="group" aria-label="Filtrar por tipo de serviço" style={{ display: 'flex', gap: '6px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '.05em', color: '#94a3b8', marginRight: '2px' }}>Tipo</span>
+        {Object.entries(TIPOS_MAPA).map(([tipo, t]) => {
+          const active = tipoFilter.length === 0 || tipoFilter.includes(tipo);
+          const marcado = tipoFilter.includes(tipo);
+          return (
+            <button
+              key={tipo}
+              type="button"
+              aria-pressed={marcado}
+              onClick={() => toggleTipoFilter(tipo)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '6px',
+                padding: '4px 10px', borderRadius: '20px', fontSize: '11px',
+                fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit',
+                border: `1.5px solid ${marcado ? '#0f2544' : active ? '#cbd5e1' : '#e2e8f0'}`,
+                background: marcado ? '#0f2544' : active ? '#fff' : '#f8fafc',
+                color: marcado ? '#fff' : active ? '#0f2544' : '#94a3b8',
+                opacity: active ? 1 : 0.6,
+                transition: 'all 0.15s',
+              }}
+            >
+              <FormaLegenda forma={t.forma} cor={marcado ? '#fff' : active ? '#0f2544' : '#cbd5e1'} />
+              {t.label}
+              <span style={{
+                fontSize: '10px', fontWeight: '700',
+                background: marcado ? 'rgba(255,255,255,0.2)' : '#f1f5f9',
+                padding: '0 5px', borderRadius: '10px',
+              }}>
+                {tipoCounts[tipo] || 0}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* ── Legenda interativa ─────────────────────────────────────────────── */}
@@ -332,18 +415,11 @@ const MapaTab = () => {
                   .map(s => {
                     const ehPonta = ponta.has(s);
                     const cor = STATUS_COLORS[s.status] || '#94a3b8';
-                    return (
-                      <CircleMarker
-                        key={s.id}
-                        center={[s.lat, s.lng]}
-                        radius={ehPonta ? 7 : 4.5}
-                        pathOptions={{
-                          color: ehPonta ? '#fff' : 'rgba(255,255,255,0.55)',
-                          weight: ehPonta ? 2.5 : 1.5,
-                          fillColor: cor, fillOpacity: 1,
-                        }}
-                      >
-                        <Tooltip direction="top" offset={[0, ehPonta ? -7 : -4]}>{s.id}{s.tipo ? ` · ${s.tipo}` : ''}</Tooltip>
+                    const tipoMapa = TIPOS_MAPA[s._tipo];
+                    const conteudo = (<>
+                        <Tooltip direction="top" offset={[0, ehPonta ? -8 : -5]}>
+                          {s.id}{s.tipo ? ` · ${s.tipo}` : ''}{s._tipo !== 'outros' ? ` · ${tipoMapa.label}` : ''}
+                        </Tooltip>
                         <Popup>
                           <div style={{ fontFamily: "'Segoe UI', system-ui, sans-serif", minWidth: '210px' }}>
                             <div style={{
@@ -357,6 +433,16 @@ const MapaTab = () => {
                               }}>
                                 {STATUS_LABELS[s.status] || s.status}
                               </span>
+                              {s._tipo !== 'outros' && (
+                                <span style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: '4px',
+                                  fontSize: '9px', padding: '2px 7px', borderRadius: '20px',
+                                  fontWeight: '600', color: '#0f2544', background: '#e2e8f0',
+                                }}>
+                                  <FormaLegenda forma={tipoMapa.forma} cor="#0f2544" />
+                                  {tipoMapa.label}
+                                </span>
+                              )}
                               {ehPonta && (
                                 <span style={{
                                   fontSize: '9px', padding: '2px 7px', borderRadius: '20px',
@@ -390,6 +476,26 @@ const MapaTab = () => {
                             </button>
                           </div>
                         </Popup>
+                    </>);
+                    if (tipoMapa.forma !== 'circulo') {
+                      return (
+                        <Marker key={s.id} position={[s.lat, s.lng]} icon={iconeDoTipo(tipoMapa.forma, cor, ehPonta)}>
+                          {conteudo}
+                        </Marker>
+                      );
+                    }
+                    return (
+                      <CircleMarker
+                        key={s.id}
+                        center={[s.lat, s.lng]}
+                        radius={ehPonta ? 7 : 4.5}
+                        pathOptions={{
+                          color: ehPonta ? '#fff' : 'rgba(255,255,255,0.55)',
+                          weight: ehPonta ? 2.5 : 1.5,
+                          fillColor: cor, fillOpacity: 1,
+                        }}
+                      >
+                        {conteudo}
                       </CircleMarker>
                     );
                   });
