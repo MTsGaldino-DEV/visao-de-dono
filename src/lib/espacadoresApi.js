@@ -4,7 +4,7 @@ import { supabase, fetchAll } from './supabase';
 import {
   isEspacador, isPoda, TIPOS_SERVICO, normalizarTrafo, ordenarResultadosTrafo, proximoIdVD,
   entradaHist, formatarCoordenada, validarCoordenadaVao, coordenadaComVirgula, MENSAGEM_COORDENADA, montarPayloadInicio, montarPayloadTransicao, montarPayloadExclusao, montarPayloadCorrecao,
-  validarArquivo, caminhoArquivo, tipoEquipeValido, areaValida,
+  validarArquivo, caminhoArquivo, tipoEquipeValido, areaValida, trafoBase, areaConhecidaDoTrafo, AREA_ESCOLHIDA_DESDE,
 } from './espacadores';
 
 const BUCKET = 'levantamentos';
@@ -21,6 +21,26 @@ export const buscarServicosPorTrafo = async (texto, tipoServico = 'espacador') =
     .neq('status', 'cancelado');
   if (error) throw error;
   return ordenarResultadosTrafo((data || []).filter(tipoServico === 'poda' ? isPoda : isEspacador), alvo);
+};
+
+// Rural/urbano já escolhido para este trafo em outra instalação (qualquer tipo de serviço), ou null
+export const buscarAreaDoTrafo = async (texto) => {
+  const base = trafoBase(texto);
+  if (!base) return null;
+  const { data: servicos, error } = await supabase
+    .from('servicos')
+    .select('id, equip')
+    .ilike('equip', `${base.replace(/[%_\\]/g, '\\$&')}%`);
+  if (error) throw error;
+  const ids = (servicos || []).filter(s => trafoBase(s.equip) === base).map(s => s.id);
+  if (!ids.length) return null;
+  const { data: vaos, error: erroVaos } = await supabase
+    .from('vaos')
+    .select('area, criado_em, servico_id')
+    .in('servico_id', ids)
+    .gte('criado_em', AREA_ESCOLHIDA_DESDE);
+  if (erroVaos) throw erroVaos;
+  return areaConhecidaDoTrafo(texto, vaos, servicos);
 };
 
 export const criarServicoDoFluxo = async ({ equip, local, coord, tipoServico = 'espacador' }, user) => {

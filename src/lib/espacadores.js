@@ -108,6 +108,29 @@ export const rotuloArea = (valor, servico) => AREAS[areaValida(valor) || areaPad
 
 export const normalizarTrafo = (texto) => (texto || '').trim().toLowerCase();
 
+// Número do trafo sem fases/kVA: "327250-1-5" → "327250"
+export const trafoBase = (texto) => normalizarTrafo(texto).split('-')[0].trim();
+
+// A partir daqui a área foi escolhida na tela; antes disso veio da regra poda = rural, espaçador = urbano
+export const AREA_ESCOLHIDA_DESDE = '2026-11-18T13:16:00-03:00';
+
+// Área já informada para o trafo em outra instalação: a do vão mais recente com área escolhida na tela.
+// vaos: [{ area, criado_em, servico_id }]; servicos: [{ id, equip }]. Devolve { area, servicoId, criadoEm } ou null.
+export const areaConhecidaDoTrafo = (texto, vaos, servicos) => {
+  const alvo = trafoBase(texto);
+  if (!alvo) return null;
+  const desde = new Date(AREA_ESCOLHIDA_DESDE).getTime();
+  const doTrafo = new Set((servicos || []).filter(s => trafoBase(s.equip) === alvo).map(s => s.id));
+  let melhor = null;
+  for (const v of vaos || []) {
+    const area = areaValida(v.area);
+    const quando = new Date(v.criado_em).getTime();
+    if (!area || !doTrafo.has(v.servico_id) || !(quando >= desde)) continue;
+    if (!melhor || quando > melhor.t) melhor = { t: quando, area, servicoId: v.servico_id, criadoEm: v.criado_em };
+  }
+  return melhor && { area: melhor.area, servicoId: melhor.servicoId, criadoEm: melhor.criadoEm };
+};
+
 // Exato primeiro, depois "763-…", depois "763…", depois o resto
 export const ordenarResultadosTrafo = (lista, texto) => {
   const alvo = normalizarTrafo(texto);

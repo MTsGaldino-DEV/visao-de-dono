@@ -7,6 +7,7 @@ import {
   resumoEspacadoresPorGrupo, descreverAlteracoesVao, alteracoesServico, camposCorrigiveis, montarPayloadCorrecao,
   linhasPlanilhaInstalacoes, lerValorNota, formatarUS, valorNotaParaDigitar, formatarDataDia, isPoda, tipoServicoDe, TIPOS_SERVICO,
   TIPOS_EQUIPE, tipoEquipeValido, rotuloTipoEquipe, areaValida, areaDoVao, rotuloArea, areaPadrao,
+  trafoBase, areaConhecidaDoTrafo,
 } from './espacadores';
 import { usParaReais } from './valorUS';
 
@@ -689,5 +690,42 @@ describe('área rural/urbano do vão', () => {
   it('planilha mostra a área do vão', () => {
     const linhas = linhasPlanilhaInstalacoes([{ id: 'VD9', desc: 'Poda de árvore' }, { id: 'VD8', desc: 'Espaçador' }], { VD9: [{ area: 'rural' }], VD8: [{ area: 'urbano' }] });
     expect(linhas.map(l => l['Rural/Urbano'])).toEqual(['Rural', 'Urbano']);
+  });
+});
+
+describe('área já informada para o trafo', () => {
+  const servicos = [
+    { id: 'VD-1', equip: '327250-1-5' },
+    { id: 'VD-2', equip: '327250' },
+    { id: 'VD-3', equip: '3272501' },
+  ];
+
+  it('trafoBase tira fases e kVA', () => {
+    expect(trafoBase(' 327250-1-5 ')).toBe('327250');
+    expect(trafoBase('763')).toBe('763');
+    expect(trafoBase('')).toBe('');
+  });
+
+  it('usa o vão mais recente do mesmo trafo, com ou sem sufixo', () => {
+    const vaos = [
+      { servico_id: 'VD-1', area: 'urbano', criado_em: '2026-11-19T10:00:00-03:00' },
+      { servico_id: 'VD-2', area: 'rural', criado_em: '2026-11-20T10:00:00-03:00' },
+    ];
+    expect(areaConhecidaDoTrafo('327250', vaos, servicos)).toEqual({ area: 'rural', servicoId: 'VD-2', criadoEm: '2026-11-20T10:00:00-03:00' });
+    expect(areaConhecidaDoTrafo('327250-1-5', vaos, servicos)?.area).toBe('rural');
+  });
+
+  it('ignora outro trafo que só começa igual', () => {
+    const vaos = [{ servico_id: 'VD-3', area: 'rural', criado_em: '2026-11-20T10:00:00-03:00' }];
+    expect(areaConhecidaDoTrafo('327250', vaos, servicos)).toBeNull();
+  });
+
+  it('ignora vãos de antes da escolha na tela e áreas inválidas', () => {
+    const vaos = [
+      { servico_id: 'VD-1', area: 'rural', criado_em: '2026-11-18T13:15:00-03:00' },
+      { servico_id: 'VD-2', area: '', criado_em: '2026-11-20T10:00:00-03:00' },
+    ];
+    expect(areaConhecidaDoTrafo('327250', vaos, servicos)).toBeNull();
+    expect(areaConhecidaDoTrafo('', vaos, servicos)).toBeNull();
   });
 });

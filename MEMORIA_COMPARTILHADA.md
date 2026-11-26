@@ -462,3 +462,21 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
 - Verificação (18/11): 241 testes, `npm run build` e ESLint dos arquivos de espaçadores passaram. Tela não conferida no
   navegador. Commit `90ab2bc` enviado; Matheus informou que rodou o SQL; `npm run build` + `gh-pages` publicados em 18/11 e o
   bundle servido (`index-dfSWiZiA.js`) contém "Rural ou urbano". Sem teste com login real.
+
+## Case de portfólio — 19/11/2026 (Claude)
+
+- Material em `portfolio-case/` (README, 01 a 08 em .md, `assets/` com 23 capturas fictícias, branding, diagramas Mermaid). Gerado por leitura estática: sem executar app, build, teste nem banco; nenhum arquivo do app foi alterado.
+- Contém: descoberta, estratégia, análise técnica, marca/design, case editorial, storyboard Behance, plano de assets e relatório de verificação.
+- Pendências: recapturar Instalações, mapa de cobertura (a captura atual é do mapa antigo) e Levantamentos; confirmar uso real, processo anterior, autoria da marca e autorização para citar nomes de empresas.
+- Achados: favicon ainda é o do template Vite; MUI/Chart.js/Tailwind estão no manifesto mas sem uso em `src/`; confirmar rotação da chave antiga do Supabase.
+## Rural/urbano automático pelo nº do trafo (26/11/2026, Claude)
+
+- Pedido de Matheus: ao buscar o trafo no "Novo serviço", marcar Rural/Urbano se o trafo já foi informado em outra instalação.
+- Decisões de Matheus: só valem vãos com área **escolhida na tela** (`vaos.criado_em >= 2026-11-18 13:16 -03`, constante
+  `AREA_ESCOLHIDA_DESDE`); os antigos vieram da regra poda/espaçador e são ignorados. Conflito rural × urbano: **vale o mais recente**.
+- Trafo comparado pelo número sem fases/kVA (`trafoBase`: "327250-1-5" = "327250"), em qualquer tipo de serviço, inclusive cancelados.
+- Código: `trafoBase`/`areaConhecidaDoTrafo` (puros, testados) em `espacadores.js`; `buscarAreaDoTrafo` em `espacadoresApi.js`.
+  No modal, o campo do trafo veio para antes de Rural/Urbano; a busca marca a área (editável) e mostra de qual serviço/data veio.
+  Se a pessoa já marcou outra área à mão, não sobrescreve: mostra aviso "Atenção: este trafo foi lançado como …". Trocar o
+  número do trafo limpa a área que foi marcada automaticamente. Falha na consulta da área não bloqueia a busca.
+- Verificação (26/11): 246 testes, ESLint dos 3 arquivos e `npm run build` passaram. Tela não conferida no navegador; sem commit/publicação.

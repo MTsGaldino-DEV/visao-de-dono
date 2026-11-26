@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { buscarServicosPorTrafo, registrarInstalacao } from '../../lib/espacadoresApi';
+import { buscarServicosPorTrafo, buscarAreaDoTrafo, registrarInstalacao } from '../../lib/espacadoresApi';
 import { bloqueioNovaInstalacao, sugerirVinculo, validarCoordenadaVao, qtdValida, TIPOS_SERVICO, TIPOS_EQUIPE, AREAS } from '../../lib/espacadores';
 import { TODAS_LOCALIDADES } from '../ServicosTable';
 import CampoFoto from './CampoFoto';
@@ -10,6 +10,7 @@ const rotulo = { display: 'block', fontSize: '12px', color: '#64748b', marginBot
 const linkBotao = { background: 'none', border: 'none', color: '#1d4ed8', fontSize: '12px', fontWeight: '700', cursor: 'pointer', padding: 0, textDecoration: 'underline' };
 
 const metros = (d) => `${Math.round(d)} m`;
+const dataCurta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 const chavesTipoEquipe = Object.keys(TIPOS_EQUIPE);
 const chavesArea = Object.keys(AREAS);
@@ -61,6 +62,8 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
   const [equipe, setEquipe] = useState('');
   const [tipoEquipe, setTipoEquipe] = useState(''); // 'umpla' | 'dupla' | 'moto'; obrigatório
   const [area, setArea] = useState(''); // 'rural' | 'urbano'; obrigatório
+  const [areaDoHistorico, setAreaDoHistorico] = useState(null); // { area, servicoId, criadoEm }: já informada para este trafo
+  const [areaAuto, setAreaAuto] = useState(false); // true = área marcada pelo histórico, não pela pessoa
   const [escolhaManual, setEscolhaManual] = useState(null); // { tipo: 'servico', servico } | { tipo: 'novo' }
   const [mostrarLista, setMostrarLista] = useState(false);
   const [local, setLocal] = useState('');
@@ -88,13 +91,22 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
     e.currentTarget.parentElement.querySelector(`[data-chave="${proximo}"]`)?.focus();
   };
 
+  const escolherArea = (chave) => { setArea(chave); setAreaAuto(false); };
+
   const buscar = async () => {
     if (!tipoServico || !texto.trim()) return;
     setBuscando(true);
     try {
-      setResultados(await buscarServicosPorTrafo(texto, tipoServico));
+      // A área do histórico é ajuda: se a consulta falhar, a pessoa escolhe na mão
+      const [achados, conhecida] = await Promise.all([
+        buscarServicosPorTrafo(texto, tipoServico),
+        buscarAreaDoTrafo(texto).catch(() => null),
+      ]);
+      setResultados(achados);
       setEscolhaManual(null);
       setMostrarLista(false);
+      setAreaDoHistorico(conhecida);
+      if (conhecida && (!area || areaAuto)) { setArea(conhecida.area); setAreaAuto(true); }
     } catch (e) {
       alert('Erro na busca: ' + e.message);
     } finally {
@@ -195,6 +207,22 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
 
           {tipo && (<>
           <div>
+            <label style={rotulo}>Número do trafo</label>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input autoFocus value={texto} placeholder="Ex.: 763-3-45" disabled={enviando}
+                onChange={e => {
+                  setTexto(e.target.value); setResultados(null); setEscolhaManual(null); setAreaDoHistorico(null);
+                  if (areaAuto) { setArea(''); setAreaAuto(false); }
+                }}
+                onKeyDown={e => { if (e.key === 'Enter') buscar(); }}
+                style={{ ...input, borderColor: mostrarErros && !resultados ? '#dc2626' : '#cbd5e1' }} />
+              <button onClick={buscar} disabled={buscando || enviando || !texto.trim()} style={{ padding: '10px 18px', background: '#0f2544', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                {buscando ? 'Buscando…' : 'Buscar'}
+              </button>
+            </div>
+          </div>
+
+          <div>
             <div id="area-rotulo" style={rotulo}>Rural ou urbano</div>
             <div role="radiogroup" aria-labelledby="area-rotulo" aria-required="true"
               style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', borderRadius: '10px', outline: mostrarErros && !area ? '2px solid #dc2626' : 'none', outlineOffset: '3px' }}>
@@ -203,26 +231,19 @@ const NovaInstalacaoModal = ({ onClose, onConcluir, onErroParcial }) => {
                 return (
                   <button key={chave} type="button" role="radio" className="ni-seg" data-chave={chave} aria-checked={marcado} disabled={enviando}
                     tabIndex={marcado || (!area && i === 0) ? 0 : -1}
-                    onClick={() => setArea(chave)}
-                    onKeyDown={e => moverRadio(e, i, chavesArea, setArea)}>
+                    onClick={() => escolherArea(chave)}
+                    onKeyDown={e => moverRadio(e, i, chavesArea, escolherArea)}>
                     {AREAS[chave].label.toUpperCase()}
                   </button>
                 );
               })}
             </div>
-          </div>
-
-          <div>
-            <label style={rotulo}>Número do trafo</label>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input autoFocus value={texto} placeholder="Ex.: 763-3-45" disabled={enviando}
-                onChange={e => { setTexto(e.target.value); setResultados(null); setEscolhaManual(null); }}
-                onKeyDown={e => { if (e.key === 'Enter') buscar(); }}
-                style={{ ...input, borderColor: mostrarErros && !resultados ? '#dc2626' : '#cbd5e1' }} />
-              <button onClick={buscar} disabled={buscando || enviando || !texto.trim()} style={{ padding: '10px 18px', background: '#0f2544', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                {buscando ? 'Buscando…' : 'Buscar'}
-              </button>
-            </div>
+            {areaDoHistorico && (
+              <div style={{ fontSize: '12px', marginTop: '6px', color: area === areaDoHistorico.area ? '#64748b' : '#92400e' }}>
+                {area === areaDoHistorico.area ? 'Conforme lançamento anterior:' : 'Atenção: este trafo foi lançado como'}
+                {' '}<b>{AREAS[areaDoHistorico.area].label}</b> em {areaDoHistorico.servicoId} ({dataCurta(areaDoHistorico.criadoEm)}).
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
