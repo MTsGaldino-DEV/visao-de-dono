@@ -492,4 +492,5 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   mudam por serviço). Ao sair do campo do trafo, a localidade do serviço mais recente do mesmo trafo (qualquer status) é repetida,
   sem passar por cima de escolha manual; trocar o trafo limpa a localidade automática. Aviso "Mesma localidade de outro serviço deste trafo".
 - Diagnóstico direto no banco foi negado pela permissão (chave de servidor); causa do 161351 deduzida pelo código.
-- Verificação (26/11): 248 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador.
+- Verificação (26/11): 248 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador. Commit `c92747f`
+  enviado; `npm run deploy` publicou e o bundle servido `index-DS8WoqKw.js` contém "Mesma localidade de outro serviço".
