@@ -503,4 +503,5 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   forma/cor/ponta); outros seguem `CircleMarker`. Tooltip e popup mostram o tipo.
 - Linha "Tipo" (Espaçador/Poda/Outros, multi-seleção, com contagem) acima da legenda de status. O tipo filtra primeiro: legenda
   de status, áreas e resumo passam a contar só os tipos escolhidos. "Limpar filtros" limpa tipo e status.
-- Verificação (26/11): 249 testes, ESLint e `npm run build` passaram. Tela não conferida no navegador; sem commit/publicação.
+- Verificação (26/11): 249 testes, ESLint e `npm run build` passaram. Tela não conferida no navegador. Commit `53dc4c7`
+  enviado; `npm run deploy` publicou e o bundle servido `index--V_A6XRx.js` contém o filtro por tipo.
