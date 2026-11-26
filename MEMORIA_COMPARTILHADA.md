@@ -479,4 +479,5 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   No modal, o campo do trafo veio para antes de Rural/Urbano; a busca marca a área (editável) e mostra de qual serviço/data veio.
   Se a pessoa já marcou outra área à mão, não sobrescreve: mostra aviso "Atenção: este trafo foi lançado como …". Trocar o
   número do trafo limpa a área que foi marcada automaticamente. Falha na consulta da área não bloqueia a busca.
-- Verificação (26/11): 246 testes, ESLint dos 3 arquivos e `npm run build` passaram. Tela não conferida no navegador; sem commit/publicação.
+- Verificação (26/11): 246 testes, ESLint dos 3 arquivos e `npm run build` passaram. Tela não conferida no navegador. Commit `18150b6` enviado; `npm run deploy` (predeploy = `npm run build`)
+  publicou em 26/11 e o bundle servido `index-BgT2JmJf.js` contém "Conforme lançamento anterior". Sem teste com login real.
