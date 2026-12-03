@@ -16,7 +16,12 @@ export const ETAPAS = {
   sf:              { label: 'SalesForce',             cor: '#0f766e', bg: '#f0fdfa', borda: '#99f6e4' },
   apropriacao:     { label: 'Apropriação',     cor: '#4338ca', bg: '#eef2ff', borda: '#c7d2fe' },
   pago:           { label: 'Pago',            cor: '#15803d', bg: '#f0fdf4', borda: '#bbf7d0' },
+  // Reprovação aceita: a instalação sai do fluxo e fica guardada em aba própria (fora de "Todas")
+  arquivado:      { label: 'Arquivado',       cor: '#475569', bg: '#f1f5f9', borda: '#cbd5e1' },
 };
+
+// Etapas guardadas fora do fluxo: não entram em "Todas"
+export const ETAPAS_GUARDADAS = ['arquivado'];
 
 const TRANSICOES = {
   enviar:   { de: 'instalacao',      para: 'revisao' },
@@ -28,6 +33,8 @@ const TRANSICOES = {
   salesforce: { de: 'sf', para: 'apropriacao' },
   // ...e, na etapa seguinte, o número da apropriação; aí o serviço está Pago
   apropriacao: { de: 'apropriacao', para: 'pago' },
+  // Quem instala aceita a reprovação do fechamento e arquiva a instalação
+  arquivar: { de: 'instalacao', para: 'arquivado' },
 };
 
 const normStr = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -359,6 +366,13 @@ export const montarPayloadTransicao = (servico, acao, {
   } else if (acao === 'reprovar') {
     payload.motivo_reprovacao_fechamento = exigir(motivo, 'Informe o motivo da reprovação.');
     msg = `Instalação reprovada pelo fechamento: ${payload.motivo_reprovacao_fechamento}`;
+  } else if (acao === 'arquivar') {
+    // Só a reprovada pode ser arquivada; o motivo fica guardado e o serviço passa a contar como reprovado
+    if (!String(servico.motivo_reprovacao_fechamento || '').trim()) {
+      throw new Error('Só é possível arquivar uma instalação reprovada pelo fechamento.');
+    }
+    payload.status = 'reprovado';
+    msg = `Reprovação aceita: instalação arquivada (${servico.motivo_reprovacao_fechamento})`;
   } else if (acao === 'nsmp') {
     payload.numServ = exigir(numero, 'Informe o número da NSMP.');
     msg = `NSMP informada: ${payload.numServ}`;
@@ -487,13 +501,19 @@ export const filtrarPorBusca = (lista, termo) => {
 };
 
 export const filtrarPorEtapa = (lista, etapa) =>
-  (etapa === 'todas' ? lista : lista.filter(s => s.etapa_espacador === etapa));
+  (etapa === 'todas'
+    ? lista.filter(s => !ETAPAS_GUARDADAS.includes(s.etapa_espacador))
+    : lista.filter(s => s.etapa_espacador === etapa));
 
 export const contarPorEtapa = (lista) => {
   const contagem = Object.fromEntries(Object.keys(ETAPAS).map(e => [e, 0]));
   lista.forEach(s => { if (s.etapa_espacador in contagem) contagem[s.etapa_espacador]++; });
-  return { ...contagem, todas: lista.length };
+  return { ...contagem, todas: filtrarPorEtapa(lista, 'todas').length };
 };
+
+// Botão "Arquivar": instalação em "Em instalação" que o fechamento reprovou, para quem instala
+export const podeArquivarInstalacao = (servico, permissoes) =>
+  !!permissoes?.instalar && servico?.etapa_espacador === 'instalacao' && !!String(servico?.motivo_reprovacao_fechamento || '').trim();
 
 // Quem preenche a instalação (instalar) e quem aprova/informa NSMP e NSPR (fechar)
 export const permissoesFluxo = (role) => ({

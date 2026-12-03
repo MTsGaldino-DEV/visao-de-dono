@@ -505,3 +505,19 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   de status, áreas e resumo passam a contar só os tipos escolhidos. "Limpar filtros" limpa tipo e status.
 - Verificação (26/11): 249 testes, ESLint e `npm run build` passaram. Tela não conferida no navegador. Commit `53dc4c7`
   enviado; `npm run deploy` publicou e o bundle servido `index--V_A6XRx.js` contém o filtro por tipo.
+
+## Decisão: botão "Arquivar" e etapa Arquivado nas Instalações (03/12/2026, Claude)
+
+- Pedido de Matheus: em "Em instalação", botão **Arquivar** para quando a reprovação do fechamento é aceita; a instalação
+  sai do fluxo e fica guardada em outra aba.
+- Nova etapa `arquivado` (label "Arquivado", cinza) em `ETAPAS`; ação `arquivar` (`instalacao` → `arquivado`) em `TRANSICOES`.
+  Só vale para instalação **reprovada** (`motivo_reprovacao_fechamento` preenchido); o motivo fica guardado, o serviço passa a
+  `status = 'reprovado'` (sai das contas do Painel) e o histórico registra "Reprovação aceita: instalação arquivada (motivo)".
+- Botão só para quem instala (`permissoes.instalar`: dono e despachante), com confirmação (`podeArquivarInstalacao`).
+- A aba **Arquivado** fica depois de "Todas", e "Todas" **não** inclui arquivadas (`ETAPAS_GUARDADAS`, `filtrarPorEtapa`,
+  `contarPorEtapa`). No modal, faixa "Reprovação aceita e arquivada: motivo". Escolhas do Claude: sem "desarquivar" por enquanto.
+- Script `supabase/migrations/instalacao_etapa_arquivado.sql` amplia a CHECK de `etapa_espacador`. **Precisa rodar no SQL Editor
+  antes de publicar**: sem ele, "Arquivar" falha porque o banco recusa a etapa. Não altera dados.
+- O app `visao-de-dono-app` não usa `etapa_espacador`; o status `reprovado` já existia no sistema.
+- Verificação (03/12): 253 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador.
+  Sem commit nem publicação.

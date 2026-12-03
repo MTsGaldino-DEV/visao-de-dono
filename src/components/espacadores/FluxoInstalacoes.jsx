@@ -6,6 +6,7 @@ import { aplicarTransicao, excluirInstalacao, apagarInstalacaoDefinitivo } from 
 import {
   ETAPAS, filtrarPorBusca, filtrarPorEtapa, contarPorEtapa, formatarData, permissoesFluxo, podeApagarInstalacao,
   linhasPlanilhaInstalacoes, formatarDataDia, formatarUS, TIPOS_SERVICO, tipoServicoDe, rotuloTipoEquipe,
+  ETAPAS_GUARDADAS, podeArquivarInstalacao,
 } from '../../lib/espacadores';
 import {
   colunasVisiveis, valorColuna, filtrarPorColunas, valoresDaColuna, ordenarPorColuna,
@@ -39,14 +40,17 @@ const CSS_GRADE = `
 const botao = { padding: '4px 10px', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: '600', cursor: 'pointer' };
 const botaoSec = { ...botao, background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0' };
 
+// Etapas guardadas (Arquivado) ficam depois de "Todas", porque não entram nela
 const FILTROS = [
-  ...Object.entries(ETAPAS).map(([etapa, e]) => ({ etapa, label: e.label })),
+  ...Object.entries(ETAPAS).filter(([etapa]) => !ETAPAS_GUARDADAS.includes(etapa)).map(([etapa, e]) => ({ etapa, label: e.label })),
   { etapa: 'todas', label: 'Todas' },
+  ...ETAPAS_GUARDADAS.map(etapa => ({ etapa, label: ETAPAS[etapa].label })),
 ];
 
 const TEXTO_VAZIO = {
   instalacao: 'Nenhuma instalação em andamento.',
   todas: 'Nenhuma instalação no fluxo.',
+  arquivado: 'Nenhuma instalação arquivada.',
 };
 
 // Número que o fechamento informa em cada etapa (em SF ele informa data e valor da nota; em Apropriação, o nº da apropriação, ambos por modal)
@@ -96,6 +100,13 @@ const FluxoInstalacoes = () => {
     if (!window.confirm(`Excluir a instalação ${s.id}? O vão e as fotos serão apagados e o serviço volta para a lista de serviços em aberto.`)) return;
     setExcluindoId(s.id);
     try { await excluirInstalacao(s, user); } catch (e) { alert('Erro ao excluir: ' + e.message); }
+    finally { setExcluindoId(null); }
+  };
+
+  const arquivar = async (s) => {
+    if (!window.confirm(`Arquivar a instalação ${s.id}? A reprovação do fechamento será aceita ("${s.motivo_reprovacao_fechamento}") e ela vai para a aba Arquivado.`)) return;
+    setExcluindoId(s.id);
+    try { await aplicarTransicao(s, 'arquivar', { user }); } catch (e) { alert('Erro ao arquivar: ' + e.message); }
     finally { setExcluindoId(null); }
   };
 
@@ -177,8 +188,14 @@ const FluxoInstalacoes = () => {
     if (etapa === 'instalacao' && permissoes.instalar) {
       return (
         <>
+          {podeArquivarInstalacao(s, permissoes) && (
+            <button onClick={() => arquivar(s)} disabled={excluindoId === s.id} title="Aceitar a reprovação e guardar na aba Arquivado"
+              style={{ ...botao, background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', cursor: excluindoId === s.id ? 'not-allowed' : 'pointer' }}>
+              Arquivar
+            </button>
+          )}
           <button onClick={() => excluir(s)} disabled={excluindoId === s.id} style={{ ...botao, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', cursor: excluindoId === s.id ? 'not-allowed' : 'pointer' }}>
-            {excluindoId === s.id ? 'Excluindo…' : 'Excluir'}
+            {excluindoId === s.id ? 'Aguarde…' : 'Excluir'}
           </button>
           <button onClick={() => setAberto({ id: s.id, modo: 'edicao' })} style={{ ...botao, background: '#0f2544', color: '#fff' }}>Abrir</button>
         </>
@@ -347,7 +364,7 @@ const FluxoInstalacoes = () => {
                           {reprovado ? (
                             <span title={s.motivo_reprovacao_fechamento} style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '20px' }}>Reprovado</span>
                           ) : (
-                            <EtapaBadge etapa={s.etapa_espacador} />
+                            <span title={s.etapa_espacador === 'arquivado' ? s.motivo_reprovacao_fechamento || '' : undefined}><EtapaBadge etapa={s.etapa_espacador} /></span>
                           )}
                         </td>
                       );

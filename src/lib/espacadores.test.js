@@ -7,7 +7,7 @@ import {
   resumoEspacadoresPorGrupo, descreverAlteracoesVao, alteracoesServico, camposCorrigiveis, montarPayloadCorrecao,
   linhasPlanilhaInstalacoes, lerValorNota, formatarUS, valorNotaParaDigitar, formatarDataDia, isPoda, tipoServicoDe, TIPOS_SERVICO,
   TIPOS_EQUIPE, tipoEquipeValido, rotuloTipoEquipe, areaValida, areaDoVao, rotuloArea, areaPadrao,
-  trafoBase, areaConhecidaDoTrafo, localConhecidaDoTrafo,
+  trafoBase, areaConhecidaDoTrafo, localConhecidaDoTrafo, podeArquivarInstalacao,
 } from './espacadores';
 import { usParaReais } from './valorUS';
 
@@ -234,7 +234,7 @@ describe('transições', () => {
   });
 
   it('as pílulas seguem a ordem do fluxo: SalesForce e Apropriação entre NSPR e Pago', () => {
-    expect(Object.keys(ETAPAS)).toEqual(['instalacao', 'revisao', 'aguardando_nsmp', 'aguardando_nsmc', 'sf', 'apropriacao', 'pago']);
+    expect(Object.keys(ETAPAS)).toEqual(['instalacao', 'revisao', 'aguardando_nsmp', 'aguardando_nsmc', 'sf', 'apropriacao', 'pago', 'arquivado']);
     expect(ETAPAS.sf.label).toBe('SalesForce');
     expect(ETAPAS.apropriacao.label).toBe('Apropriação');
   });
@@ -263,6 +263,27 @@ describe('transições', () => {
     expect(() => montarPayloadTransicao({ etapa_espacador: 'revisao' }, 'reprovar', { user, agora, motivo: '   ' })).toThrow(/motivo/);
     const p = montarPayloadTransicao({ etapa_espacador: 'revisao' }, 'reprovar', { user, agora, motivo: ' foto borrada ' });
     expect(p).toMatchObject({ etapa_espacador: 'instalacao', motivo_reprovacao_fechamento: 'foto borrada' });
+  });
+
+  it('arquivar aceita a reprovação: vai para Arquivado, status reprovado e guarda o motivo', () => {
+    const reprovada = { etapa_espacador: 'instalacao', status: 'concluido', motivo_reprovacao_fechamento: 'foto borrada', hist: [] };
+    const p = montarPayloadTransicao(reprovada, 'arquivar', { user, agora });
+    expect(p).toMatchObject({ etapa_espacador: 'arquivado', status: 'reprovado', dt_etapa: agora });
+    expect(p).not.toHaveProperty('motivo_reprovacao_fechamento');
+    expect(p.hist.at(-1).msg).toMatch(/Reprovação aceita.*foto borrada/);
+  });
+
+  it('arquivar recusa instalação sem reprovação ou fora de Em instalação', () => {
+    expect(() => montarPayloadTransicao({ etapa_espacador: 'instalacao' }, 'arquivar', { user, agora })).toThrow(/reprovada/);
+    expect(() => montarPayloadTransicao({ etapa_espacador: 'revisao', motivo_reprovacao_fechamento: 'x' }, 'arquivar', { user, agora })).toThrow(/Em revisão/);
+  });
+
+  it('botão Arquivar só para quem instala e só na reprovada em instalação', () => {
+    const instalar = { instalar: true }, fechar = { instalar: false, fechar: true };
+    expect(podeArquivarInstalacao({ etapa_espacador: 'instalacao', motivo_reprovacao_fechamento: 'x' }, instalar)).toBe(true);
+    expect(podeArquivarInstalacao({ etapa_espacador: 'instalacao', motivo_reprovacao_fechamento: 'x' }, fechar)).toBe(false);
+    expect(podeArquivarInstalacao({ etapa_espacador: 'instalacao', motivo_reprovacao_fechamento: '' }, instalar)).toBe(false);
+    expect(podeArquivarInstalacao({ etapa_espacador: 'arquivado', motivo_reprovacao_fechamento: 'x' }, instalar)).toBe(false);
   });
 
   it('nsmp grava numServ e nsmc grava nsmc, ambos exigem número', () => {
@@ -469,9 +490,15 @@ describe('filtro por etapa', () => {
     expect(filtrarPorEtapa(lista, 'todas')).toHaveLength(4);
   });
   it('conta por etapa, com zero nas vazias e o total em "todas"', () => {
-    expect(contarPorEtapa(lista)).toEqual({ instalacao: 1, revisao: 1, aguardando_nsmp: 2, aguardando_nsmc: 0, sf: 0, apropriacao: 0, pago: 0, todas: 4 });
+    expect(contarPorEtapa(lista)).toEqual({ instalacao: 1, revisao: 1, aguardando_nsmp: 2, aguardando_nsmc: 0, sf: 0, apropriacao: 0, pago: 0, arquivado: 0, todas: 4 });
     expect(contarPorEtapa([{ etapa_espacador: 'sf' }, { etapa_espacador: 'sf' }, { etapa_espacador: 'pago' }]))
       .toMatchObject({ sf: 2, pago: 1, todas: 3 });
+  });
+  it('arquivadas ficam só na aba Arquivado, fora de "todas"', () => {
+    const comArquivada = [...lista, { id: 'E', etapa_espacador: 'arquivado' }];
+    expect(filtrarPorEtapa(comArquivada, 'todas').map(s => s.id)).toEqual(['A', 'B', 'C', 'D']);
+    expect(filtrarPorEtapa(comArquivada, 'arquivado').map(s => s.id)).toEqual(['E']);
+    expect(contarPorEtapa(comArquivada)).toMatchObject({ arquivado: 1, todas: 4 });
   });
 });
 

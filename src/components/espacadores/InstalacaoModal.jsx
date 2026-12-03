@@ -196,9 +196,9 @@ const InstalacaoModal = ({ servicoId, modo = 'leitura', onClose }) => {
 
         {/* Corpo */}
         <div style={{ overflowY: 'auto', flex: 1, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {servico.etapa_espacador === 'instalacao' && servico.motivo_reprovacao_fechamento && (
+          {['instalacao', 'arquivado'].includes(servico.etapa_espacador) && servico.motivo_reprovacao_fechamento && (
             <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '10px', padding: '12px 14px', fontSize: '13px' }}>
-              <b>Reprovado pelo fechamento:</b> {servico.motivo_reprovacao_fechamento}
+              <b>{servico.etapa_espacador === 'arquivado' ? 'Reprovação aceita e arquivada:' : 'Reprovado pelo fechamento:'}</b> {servico.motivo_reprovacao_fechamento}
             </div>
           )}
 
