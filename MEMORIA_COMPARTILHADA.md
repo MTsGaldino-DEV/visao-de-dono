@@ -521,3 +521,14 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
 - O app `visao-de-dono-app` não usa `etapa_espacador`; o status `reprovado` já existia no sistema.
 - Verificação (03/12): 253 testes, ESLint dos arquivos alterados e `npm run build` passaram. Tela não conferida no navegador.
   Sem commit nem publicação.
+
+## Decisão: visão das Instalações se mantém até recarregar a página (11/12/2026, Claude)
+
+- Pedido de Matheus: registrar ou remover serviço e navegar entre telas não podem desfazer os filtros montados;
+  só recarregar a página reseta.
+- Causa: o "Novo serviço" zerava os filtros de coluna e pulava para Revisão; e `home.jsx` desmontava a tela ao trocar
+  de menu.
+- Agora registrar não mexe em etapa, filtros, busca nem ordem; aparece o aviso "SO-… registrada e enviada para Revisão".
+  Registro parcial só abre o modal por cima, sem mudar a visão. A tela monta na 1ª visita e fica montada (atualiza por
+  realtime, como Serviços). Sair do login desmonta e reseta.
+- Verificação (11/12): 253 testes e `npm run build` passaram. Tela não conferida no navegador. Publicado com `npm run deploy` e commit na `main` em 11/12.

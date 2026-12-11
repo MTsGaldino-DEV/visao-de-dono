@@ -40,6 +40,10 @@ const Home = () => {
     setMenuAberto(false);
   };
 
+  // Instalações só é montada na primeira visita; depois fica montada para manter os filtros até recarregar a página
+  const [abriuInstalacoes, setAbriuInstalacoes] = useState(false);
+  if (tela === 'instalacoes' && !abriuInstalacoes) setAbriuInstalacoes(true);
+
   const [pendentesCount, setPendentesCount] = useState(0);
 
   useEffect(() => {
@@ -148,7 +152,7 @@ const Home = () => {
           </div>
 
           <div style={mostrar('instalacoes')}>
-            {tela === 'instalacoes' && <FluxoInstalacoes />}
+            {abriuInstalacoes && <FluxoInstalacoes />}
           </div>
 
           <div style={mostrar('gerar-os')}>

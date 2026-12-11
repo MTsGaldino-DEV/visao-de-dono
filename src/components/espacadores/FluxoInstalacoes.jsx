@@ -95,6 +95,7 @@ const FluxoInstalacoes = () => {
   const [salvando, setSalvando] = useState(false);
   const [filtrosColuna, setFiltrosColuna] = useState({}); // { colunaId: string[] }
   const [ordemColuna, setOrdemColuna] = useState(null); // { coluna, dir }
+  const [registrada, setRegistrada] = useState(null); // id do último "Novo serviço", para o aviso
 
   const excluir = async (s) => {
     if (!window.confirm(`Excluir a instalação ${s.id}? O vão e as fotos serão apagados e o serviço volta para a lista de serviços em aberto.`)) return;
@@ -287,6 +288,14 @@ const FluxoInstalacoes = () => {
         })}
       </div>
 
+      {registrada && (
+        <div role="status" style={{ display: 'flex', gap: '10px', alignItems: 'center', background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#15803d', borderRadius: '10px', padding: '10px 14px', fontSize: '13px' }}>
+          <span><b>{registrada}</b> registrada e enviada para Revisão.</span>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setRegistrada(null)}
+            style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontSize: '16px', lineHeight: 1 }}>×</button>
+        </div>
+      )}
+
       {colunasComFiltro.length > 0 && (
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', fontSize: '12px', color: '#64748b' }}>
           <span style={{ fontWeight: '700' }}>Filtros:</span>
@@ -396,8 +405,9 @@ const FluxoInstalacoes = () => {
       {novaAberta && (
         <NovaInstalacaoModal
           onClose={() => setNovaAberta(false)}
-          onConcluir={() => { setNovaAberta(false); setFiltrosColuna({}); trocarFiltro('revisao'); }}
-          onErroParcial={(id) => { setNovaAberta(false); setFiltrosColuna({}); trocarFiltro('instalacao'); setAberto({ id, modo: 'edicao' }); }}
+          // Registrar não mexe na etapa, nos filtros, na busca nem na ordem que o usuário montou
+          onConcluir={(id) => { setNovaAberta(false); setRegistrada(id); }}
+          onErroParcial={(id) => { setNovaAberta(false); setAberto({ id, modo: 'edicao' }); }}
         />
       )}
       {aberto && (
