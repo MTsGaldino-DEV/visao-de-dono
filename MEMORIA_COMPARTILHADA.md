@@ -532,3 +532,14 @@ NSPR → SF → Pago com login real. Continuam a confirmar: NSIS para poda e val
   Registro parcial só abre o modal por cima, sem mudar a visão. A tela monta na 1ª visita e fica montada (atualiza por
   realtime, como Serviços). Sair do login desmonta e reseta.
 - Verificação (11/12): 253 testes e `npm run build` passaram. Tela não conferida no navegador. Publicado com `npm run deploy` e commit na `main` em 11/12.
+
+## Decisão: trocar o tipo de serviço no modal de edição/aprovação (17/12/2026, Claude)
+
+- Pedido de Matheus: no modal da instalação (Revisar e Ver detalhes, quem tem `permissoesFluxo().fechar`), um seletor para trocar
+  o tipo entre **Espaçador** e **Poda de árvore**. Fica no topo do quadro "Dados do serviço" e vale em qualquer etapa.
+- O tipo vem de `servicos.desc`, então a troca grava a descrição padrão do novo tipo (`TIPOS_SERVICO[...].descNovo`) e a descrição
+  anterior vai para o histórico ("Tipo de serviço: Espaçador → Poda de árvore (descrição anterior: …)"). Função pura
+  `alteracaoTipoServico` em `espacadores.js`. Salva junto das demais correções, no mesmo "Salvar alterações" (Aprovar exige salvar antes).
+- Sem migration. **Escolhas do Claude, a confirmar:** só o fechamento/dono tem o seletor (o despachante em "Em instalação" não tem o
+  quadro "Dados do serviço"); rural/urbano **não** muda sozinho com o tipo (vãos antigos sem área seguem o padrão do tipo novo).
+- Verificação (17/12): 255 testes e `npm run build` passaram, ESLint dos 2 arquivos limpo. Tela não conferida no navegador. Sem commit nem publicação.

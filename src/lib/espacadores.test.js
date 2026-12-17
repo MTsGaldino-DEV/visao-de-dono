@@ -4,7 +4,7 @@ import {
   lerCoordenada, formatarCoordenada, podeApagarInstalacao, alteracoesPendentes, distanciaMetros, sugerirVinculo, qtdValida, pendenciasInstalacao, podeEnviarInstalacao,
   ETAPAS, proximaEtapa, montarPayloadInicio, montarPayloadTransicao, montarPayloadExclusao, filtrarPorBusca, filtrarPorEtapa, contarPorEtapa, permissoesFluxo,
   validarArquivo, caminhoArquivo, elegivelGerarOs, bloqueioNovaInstalacao, ativosNoFluxo, resumoEspacadoresPainel,
-  resumoEspacadoresPorGrupo, descreverAlteracoesVao, alteracoesServico, camposCorrigiveis, montarPayloadCorrecao,
+  resumoEspacadoresPorGrupo, descreverAlteracoesVao, alteracoesServico, camposCorrigiveis, montarPayloadCorrecao, alteracaoTipoServico,
   linhasPlanilhaInstalacoes, lerValorNota, formatarUS, valorNotaParaDigitar, formatarDataDia, isPoda, tipoServicoDe, TIPOS_SERVICO,
   TIPOS_EQUIPE, tipoEquipeValido, rotuloTipoEquipe, areaValida, areaDoVao, rotuloArea, areaPadrao,
   trafoBase, areaConhecidaDoTrafo, localConhecidaDoTrafo, podeArquivarInstalacao,
@@ -429,6 +429,23 @@ describe('correção da instalação por quem fecha', () => {
     expect(camposCorrigiveis('sf')).toEqual(['equip', 'local', 'numServ', 'nsmc']);
     expect(camposCorrigiveis('apropriacao')).toEqual(['equip', 'local', 'numServ', 'nsmc', 'data_lancamento_sf', 'valor_nota']);
     expect(camposCorrigiveis('pago')).toEqual(['equip', 'local', 'numServ', 'nsmc', 'apropriacao', 'data_lancamento_sf', 'valor_nota']);
+  });
+
+  it('troca o tipo de serviço gravando a descrição padrão e guardando a anterior no histórico', () => {
+    const r = alteracaoTipoServico({ desc: 'Instalar espaçador no vão 3' }, 'poda');
+    expect(r.campos).toEqual({ desc: 'Poda de árvore' });
+    expect(r.mensagem).toBe('Tipo de serviço: Espaçador → Poda de árvore (descrição anterior: Instalar espaçador no vão 3)');
+    expect(tipoServicoDe({ desc: r.campos.desc })).toBe('poda');
+    const volta = alteracaoTipoServico({ desc: 'Poda de árvore' }, 'espacador');
+    expect(volta.campos).toEqual({ desc: 'Instalação de espaçador' });
+    expect(tipoServicoDe({ desc: volta.campos.desc })).toBe('espacador');
+    expect(alteracaoTipoServico({ desc: '' }, 'poda').mensagem).toBe('Tipo de serviço: Espaçador → Poda de árvore');
+  });
+
+  it('não troca o tipo quando é o mesmo ou desconhecido', () => {
+    expect(alteracaoTipoServico({ desc: 'Poda de árvore' }, 'poda')).toBeNull();
+    expect(alteracaoTipoServico({ desc: 'Instalação de espaçador' }, 'espacador')).toBeNull();
+    expect(alteracaoTipoServico({ desc: 'x' }, 'outro')).toBeNull();
   });
 
   it('registra a correção no histórico; sem mudança não grava nada', () => {

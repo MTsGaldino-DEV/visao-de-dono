@@ -5,6 +5,7 @@ import {
   podeEnviarInstalacao, pendenciasInstalacao, alteracoesPendentes, lerCoordenada, distanciaMetros, formatarData,
   permissoesFluxo, camposCorrigiveis, alteracoesServico, descreverAlteracoesVao, coordenadaComVirgula,
   lerValorNota, formatarUS, valorNotaParaDigitar, formatarDataDia, TIPOS_SERVICO, tipoServicoDe, areaDoVao, areaValida, areaPadrao,
+  alteracaoTipoServico,
 } from '../../lib/espacadores';
 import {
   carregarServico, carregarVaos, salvarDadosVao, trocarFoto, corrigirInstalacao,
@@ -37,6 +38,7 @@ const InstalacaoModal = ({ servicoId, modo = 'leitura', onClose }) => {
   const [motivo, setMotivo] = useState('');
   const [rascunho, setRascunho] = useState(null); // o que está digitado, preso à versão salva do vão
   const [rascunhoServico, setRascunhoServico] = useState(null); // idem para os dados do serviço (quem fecha)
+  const [tipoEscolhido, setTipoEscolhido] = useState(null); // { de, para }: troca de tipo ainda não salva
   const [mostrarErros, setMostrarErros] = useState(false); // true depois da 1ª tentativa de enviar sem estar pronto
 
   const recarregar = useCallback(async () => {
@@ -86,7 +88,11 @@ const InstalacaoModal = ({ servicoId, modo = 'leitura', onClose }) => {
     versao: versaoServico, valores: Object.fromEntries(camposServico.map(c => [c, valorInicialServico(servico, c)])),
   };
   const altServico = alteracoesServico(servico, digitadoServico.valores);
-  const temCorrecao = alteracoes.pendente || Object.keys(altServico.campos).length > 0 || !!altServico.erro;
+  // Tipo de serviço: a escolha só vale enquanto o tipo salvo for o mesmo de quando foi feita
+  const tipoAtual = tipoServicoDe(servico);
+  const tipoSelecionado = tipoEscolhido?.de === tipoAtual ? tipoEscolhido.para : tipoAtual;
+  const altTipo = corrigindo ? alteracaoTipoServico(servico, tipoSelecionado) : null;
+  const temCorrecao = alteracoes.pendente || Object.keys(altServico.campos).length > 0 || !!altServico.erro || !!altTipo;
   const prontoParaEnviar = podeEnviarInstalacao(vao) && !alteracoes.pendente;
   const prontoParaAprovar = !temCorrecao;
   const coordLevantamento = lerCoordenada(servico.coord);
@@ -144,9 +150,9 @@ const InstalacaoModal = ({ servicoId, modo = 'leitura', onClose }) => {
     if (altServico.erro) { alert(altServico.erro); return; }
     executar(() => corrigirInstalacao(servico, vao, {
       camposVao: alteracoes.campos,
-      camposServico: altServico.campos,
-      mensagens: [...altServico.mensagens, ...descreverAlteracoesVao(vao, alteracoes.campos, servico)],
-    }, user));
+      camposServico: { ...altServico.campos, ...altTipo?.campos },
+      mensagens: [...(altTipo ? [altTipo.mensagem] : []), ...altServico.mensagens, ...descreverAlteracoesVao(vao, alteracoes.campos, servico)],
+    }, user).then(() => setTipoEscolhido(null)));
   };
   const botaoCorrigir = (
     <button onClick={handleCorrigir} disabled={ocupado || !temCorrecao}
@@ -205,6 +211,31 @@ const InstalacaoModal = ({ servicoId, modo = 'leitura', onClose }) => {
           {corrigindo && (
             <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', background: '#fff' }}>
               <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f2544', marginBottom: '12px' }}>Dados do serviço</div>
+              <div style={{ marginBottom: '14px' }}>
+                <div style={titulo}>Tipo de serviço</div>
+                <div role="radiogroup" aria-label="Tipo de serviço" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {Object.entries(TIPOS_SERVICO).map(([chave, t]) => {
+                    const ativo = tipoSelecionado === chave;
+                    return (
+                      <button key={chave} type="button" role="radio" aria-checked={ativo} disabled={ocupado}
+                        onClick={() => setTipoEscolhido({ de: tipoAtual, para: chave })}
+                        style={{
+                          padding: '9px 18px', borderRadius: '8px', fontSize: '14px', fontWeight: '700', fontFamily: 'inherit',
+                          cursor: ocupado ? 'not-allowed' : 'pointer',
+                          border: `1.5px solid ${ativo ? '#0f2544' : '#cbd5e1'}`,
+                          background: ativo ? '#0f2544' : '#fff', color: ativo ? '#fff' : '#475569',
+                        }}>
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {altTipo && (
+                  <div style={{ fontSize: '12px', color: '#92400e', marginTop: '6px' }}>
+                    O tipo muda de {TIPOS_SERVICO[tipoAtual].label} para {TIPOS_SERVICO[tipoSelecionado].label} ao salvar. A descrição do serviço passa a ser "{TIPOS_SERVICO[tipoSelecionado].descNovo}"; a anterior fica no histórico.
+                  </div>
+                )}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
                 {camposServico.map(c => {
                   const valor = digitadoServico.valores[c];

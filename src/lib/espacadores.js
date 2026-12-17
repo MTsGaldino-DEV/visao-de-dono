@@ -488,6 +488,19 @@ export const alteracoesServico = (servico, digitado) => {
   return { campos, mensagens, erro };
 };
 
+// Troca do tipo de serviço (Espaçador ↔ Poda de árvore). O tipo vem de servicos.desc, então a troca grava a descrição
+// padrão do novo tipo; a descrição antiga fica no histórico. Devolve null quando o tipo não muda ou é desconhecido.
+export const alteracaoTipoServico = (servico, novoTipo) => {
+  const novo = TIPOS_SERVICO[novoTipo];
+  const atual = tipoServicoDe(servico);
+  if (!novo || novoTipo === atual) return null;
+  const descAntiga = String(servico?.desc ?? '').trim();
+  return {
+    campos: { desc: novo.descNovo },
+    mensagem: `Tipo de serviço: ${TIPOS_SERVICO[atual].label} → ${novo.label}${descAntiga ? ` (descrição anterior: ${descAntiga})` : ''}`,
+  };
+};
+
 // null quando não mudou nada
 export const montarPayloadCorrecao = (servico, mensagens, { user, agora }) => {
   if (!mensagens.length) return null;
